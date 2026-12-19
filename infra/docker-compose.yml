@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ledgerDb
+      POSTGRES_USER: ledger_dev_user
+      POSTGRES_PASSWORD: ledger_dev_password
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ledger_dev_user -d ledgerDb"]
+      interval: 5s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:9.0-alpine
+    ports: ["6379:6379"]
+
+  # k6 Load Tester
+  k6:
+    image: grafana/k6:latest
+    volumes:
+      - ./scripts:/scripts 
+    command: run /scripts/load-test.js
+    depends_on:
+      - web
+    networks:
+      - app-network
+    profiles:
+      - testing 
+  kafka:
+    image: apache/kafka:4.4.0
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+
+  redpanda-console:
+    image: redpandadata/console:latest
+    ports: ["8085:8080"]
+    environment:
+      KAFKA_BROKERS: kafka:29092
+    depends_on: [kafka]
+
+volumes:
+  pgdata:
