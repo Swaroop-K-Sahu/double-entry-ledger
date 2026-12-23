@@ -2,8 +2,34 @@ server:
   port: 8080
 
 spring:
-  application:
-    name: double-entry-ledger
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000        # Fails if Kafka is down instead of hanging 60s
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000 # Must be >= linger.ms + request.timeout.ms
+    consumer:
+      group-id: ledger-audit-projector
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: manual_immediate  # Commit offset only after processed_events DB commit
+
+ledger:
+  outbox:
+    poll-delay-ms: 1000
+    batch-size: 25
+    send-timeout-ms: 4000
+    max-retries: 10
+  reconciliation:
+    interval-ms: 300000           # Check every 5 minutes
 
   threads:
     virtual:
@@ -36,13 +62,6 @@ spring:
       host: localhost
       port: 6379 # Connects directly to Valkey 9.0 using the Redis protocol
       timeout: 1500ms
-
-  kafka:
-    bootstrap-servers: localhost:9092
-    producer:
-      acks: all
-      properties:
-        enable.idempotence: true
 
   mvc:
     problemdetails:
