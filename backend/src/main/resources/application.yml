@@ -2,34 +2,8 @@ server:
   port: 8080
 
 spring:
-  kafka:
-    bootstrap-servers: localhost:9092
-    producer:
-      acks: all
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
-      properties:
-        enable.idempotence: true
-        max.block.ms: 3000        # Fails if Kafka is down instead of hanging 60s
-        request.timeout.ms: 3000
-        delivery.timeout.ms: 5000 # Must be >= linger.ms + request.timeout.ms
-    consumer:
-      group-id: ledger-audit-projector
-      auto-offset-reset: earliest
-      enable-auto-commit: false
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-    listener:
-      ack-mode: manual_immediate  # Commit offset only after processed_events DB commit
-
-ledger:
-  outbox:
-    poll-delay-ms: 1000
-    batch-size: 25
-    send-timeout-ms: 4000
-    max-retries: 10
-  reconciliation:
-    interval-ms: 300000           # Check every 5 minutes
+  application:
+    name: double-entry-ledger
 
   threads:
     virtual:
@@ -45,9 +19,9 @@ ledger:
       connection-timeout: 3000
 
   jpa:
-    open-in-view: false # Closing a DB connection during JSON serialization
+    open-in-view: false
     hibernate:
-      ddl-auto: validate # Hibernate checks entities against Flyway tables without altering them
+      ddl-auto: validate
     properties:
       hibernate:
         jdbc:
@@ -60,12 +34,41 @@ ledger:
   data:
     redis:
       host: localhost
-      port: 6379 # Connects directly to Valkey 9.0 using the Redis protocol
+      port: 6379
       timeout: 1500ms
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        max.block.ms: 3000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
+    consumer:
+      group-id: ledger-audit-projector
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: manual_immediate
 
   mvc:
     problemdetails:
-      enabled: true # Enables RFC 9457 JSON errors for framework exceptions too
+      enabled: true
+
+ledger:
+  outbox:
+    poll-delay-ms: 1000
+    batch-size: 25
+    send-timeout-ms: 4000
+    max-retries: 10
+  reconciliation:
+    interval-ms: 300000
 
 management:
   endpoints:
