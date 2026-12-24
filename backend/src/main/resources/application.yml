@@ -75,3 +75,7 @@ management:
     web:
       exposure:
         include: health,info,prometheus
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173}
