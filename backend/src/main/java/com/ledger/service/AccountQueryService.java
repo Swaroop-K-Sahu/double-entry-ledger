@@ -13,6 +13,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import com.ledger.api.dto.JournalEntryDetailResponse;
+import com.ledger.api.dto.JournalLineDetailResponse;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -104,5 +110,104 @@ public class AccountQueryService {
                         e.getId(), e.getAggregateId(), e.getEventType(), e.getTopic(),
                         e.getStatus().name(), e.getRetryCount(), e.getCreatedAt(), e.getPublishedAt()))
                 .toList();
+    }
+
+    private static final String RECENT_JOURNAL_SQL = """
+        SELECT j.id AS entry_id,
+               j.idempotency_key,
+               TRIM(j.currency) AS currency,
+               j.reference_note,
+               j.status,
+               j.reversal_of_id,
+               j.created_at AS entry_created_at,
+               l.id AS line_id,
+               l.account_id,
+               a.account_code,
+               l.direction,
+               l.amount,
+               o.status AS outbox_status
+        FROM (
+            SELECT * FROM journal_entries
+            ORDER BY created_at DESC
+            LIMIT :limit
+        ) j
+        JOIN ledger_lines l ON l.journal_entry_id = j.id
+        JOIN accounts a ON a.id = l.account_id
+        LEFT JOIN LATERAL (
+            SELECT status
+            FROM outbox_events oe
+            WHERE oe.aggregate_id = j.id
+            ORDER BY oe.created_at DESC
+            LIMIT 1
+        ) o ON TRUE
+        ORDER BY j.created_at DESC, j.id, l.direction DESC, a.account_code ASC
+        """;
+
+    public List<JournalEntryDetailResponse> getRecentJournalEntries(int limit) {
+        int safeLimit = Math.min(Math.max(1, limit), 100);
+        Map<UUID, JournalEntryBuilder> grouped = new LinkedHashMap<>();
+
+        jdbcClient.sql(RECENT_JOURNAL_SQL)
+                .param("limit", safeLimit)
+                .query(rs -> {
+                    UUID entryId = rs.getObject("entry_id", UUID.class);
+                    JournalEntryBuilder builder = grouped.computeIfAbsent(entryId, id -> {
+                        try {
+                            return new JournalEntryBuilder(
+                                    id,
+                                    rs.getString("idempotency_key"),
+                                    rs.getString("currency"),
+                                    rs.getString("reference_note"),
+                                    rs.getString("status"),
+                                    rs.getObject("reversal_of_id", UUID.class),
+                                    rs.getString("outbox_status"),
+                                    rs.getTimestamp("entry_created_at").toInstant()
+                            );
+                        } catch (java.sql.SQLException ex) {
+                            throw new IllegalStateException("Failed to read journal entry row", ex);
+                        }
+                    });
+                    builder.lines.add(new JournalLineDetailResponse(
+                            rs.getObject("line_id", UUID.class),
+                            rs.getObject("account_id", UUID.class),
+                            rs.getString("account_code"),
+                            rs.getString("direction"),
+                            rs.getBigDecimal("amount")
+                    ));
+                });
+
+        return grouped.values().stream()
+                .map(JournalEntryBuilder::build)
+                .toList();
+    }
+
+    private static final class JournalEntryBuilder {
+        final UUID id;
+        final String idempotencyKey;
+        final String currency;
+        final String referenceNote;
+        final String status;
+        final UUID reversalOfId;
+        final String outboxStatus;
+        final Instant createdAt;
+        final List<JournalLineDetailResponse> lines = new ArrayList<>();
+
+        JournalEntryBuilder(UUID id, String idempotencyKey, String currency, String referenceNote,
+                            String status, UUID reversalOfId, String outboxStatus, Instant createdAt) {
+            this.id = id;
+            this.idempotencyKey = idempotencyKey;
+            this.currency = currency;
+            this.referenceNote = referenceNote;
+            this.status = status;
+            this.reversalOfId = reversalOfId;
+            this.outboxStatus = outboxStatus;
+            this.createdAt = createdAt;
+        }
+
+        JournalEntryDetailResponse build() {
+            return new JournalEntryDetailResponse(
+                    id, idempotencyKey, currency, referenceNote, status,
+                    reversalOfId, outboxStatus, createdAt, List.copyOf(lines));
+        }
     }
 }

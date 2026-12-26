@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #f7f7f4;
+  --color-rail: #f1f1ed;
+  --color-surface: #ffffff;
+  --color-subtle: #fafaf7;
+  --color-line: #e2e2dc;
+  --color-line-strong: #cfcfc6;
+
+  --color-ink: #171714;
+  --color-ink-muted: #5c5c55;
+  --color-ink-faint: #8c8c82;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: #171714;
+    color: #ffffff;
+  }
+}
+
+.tabular-money {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Subtle horizontal & vertical scrollbars for dense tables */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4cc transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #d4d4cc;
+  border-radius: 3px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
