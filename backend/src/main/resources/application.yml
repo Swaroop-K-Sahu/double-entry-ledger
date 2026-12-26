@@ -17,6 +17,7 @@ spring:
       maximum-pool-size: 20
       minimum-idle: 5
       connection-timeout: 3000
+      connection-init-sql: "SET lock_timeout = '3000ms'"
 
   jpa:
     open-in-view: false
@@ -75,6 +76,10 @@ management:
     web:
       exposure:
         include: health,info,prometheus
+    metrics:
+      distribution:
+        percentiles-histogram:
+          http.server.requests: true
 
 app:
   cors:
