@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
     AlertCircle,
     ArrowUpDown,
@@ -46,20 +46,20 @@ export function TransferComposer({
     } | null>(null);
     const [lastResult, setLastResult] = useState<ApiResult<TransferResponse> | null>(null);
 
-    useEffect(() => {
-        if (accounts.length >= 2 && !sourceId && !destId) {
-            const alice = accounts.find((a) => a.accountCode === 'USER-ALICE') ?? accounts[0];
-            const bob = accounts.find((a) => a.accountCode === 'USER-BOB') ?? accounts[1];
-            setSourceId(alice.id);
-            setDestId(bob.id);
-        }
-    }, [accounts, sourceId, destId]);
+    const defaultSource = accounts.find((a) => a.accountCode === 'USER-ALICE') ?? accounts[0];
+    const defaultDest =
+        accounts.find((a) => a.accountCode === 'USER-BOB') ??
+        accounts.find((a) => a.id !== defaultSource?.id) ??
+        accounts[1];
+    const activeSourceId = sourceId || defaultSource?.id || '';
+    const activeDestId = destId || defaultDest?.id || '';
 
-    const sourceAcc = accounts.find((a) => a.id === sourceId);
-    const destAcc = accounts.find((a) => a.id === destId);
+    const sourceAcc = accounts.find((a) => a.id === activeSourceId);
+    const destAcc = accounts.find((a) => a.id === activeDestId);
     const parsedAmount = Number(amount);
     const validAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
-    const sameAccount = Boolean(sourceId && destId && sourceId === destId);
+    const sameAccount = Boolean(activeSourceId && activeDestId && activeSourceId === activeDestId);
+
 
     const projectedSource =
         sourceAcc && validAmount ? sourceAcc.balanceSnapshot - parsedAmount : null;
@@ -81,10 +81,10 @@ export function TransferComposer({
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
-        if (!sourceId || !destId || sameAccount || !validAmount) return;
+        if (!activeSourceId || !activeDestId || sameAccount || !validAmount) return;
         const payload: TransferRequest = {
-            sourceAccountId: sourceId,
-            destinationAccountId: destId,
+            sourceAccountId: activeSourceId,
+            destinationAccountId: activeDestId,
             amount: parsedAmount,
             currency: sourceAcc?.currency ?? 'INR',
             referenceNote: note.trim(),
@@ -107,8 +107,8 @@ export function TransferComposer({
     }
 
     function handleSwapAccounts() {
-        setSourceId(destId);
-        setDestId(sourceId);
+        setSourceId(activeDestId);
+        setDestId(activeSourceId);
     }
 
     function handleNewKey() {
@@ -138,7 +138,7 @@ export function TransferComposer({
                 <span className="font-mono text-[10px] font-semibold text-rose-700">DEBIT</span>
               </span>
                             <select
-                                value={sourceId}
+                                value={activeSourceId}
                                 onChange={(e) => setSourceId(e.target.value)}
                                 className="w-full rounded border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                             >
@@ -158,7 +158,7 @@ export function TransferComposer({
                 </span>
               </span>
                             <select
-                                value={destId}
+                                value={activeDestId}
                                 onChange={(e) => setDestId(e.target.value)}
                                 className="w-full rounded border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                             >

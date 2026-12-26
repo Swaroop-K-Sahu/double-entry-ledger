@@ -359,30 +359,6 @@ export function AccountStatementDrawer({
     account: AccountSummary | null;
     onClose: () => void;
 }) {
-    const [page, setPage] = useState(0);
-    const [data, setData] = useState<PagedLedgerResponse | null>(null);
-    const [loading, setLoading] = useState(false);
-
-    useEffect(() => {
-        setPage(0);
-        setData(null);
-    }, [account?.id]);
-
-    useEffect(() => {
-        if (!account) return;
-        let cancelled = false;
-        setLoading(true);
-        ledgerApi.getAccountLedger(account.id, page, 15).then((res) => {
-            if (!cancelled && res.ok && res.data) {
-                setData(res.data);
-            }
-            if (!cancelled) setLoading(false);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [account, page]);
-
     return (
         <SlideOver
             open={account !== null}
@@ -391,115 +367,143 @@ export function AccountStatementDrawer({
             subtitle={account ? `${account.ownerName} · ${account.accountType}` : ''}
             widthClass="max-w-xl"
         >
-            {account && (
-                <div className="space-y-4">
-                    <div className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-md border border-line bg-subtle">
-                        <div className="px-3 py-2.5">
-                            <div className="text-[10px] uppercase tracking-wider text-ink-faint">Snapshot</div>
-                            <div className="mt-1 text-sm font-semibold text-ink">
-                                <Money amount={account.balanceSnapshot} currency={account.currency} />
-                            </div>
-                        </div>
-                        <div className="px-3 py-2.5">
-                            <div className="text-[10px] uppercase tracking-wider text-ink-faint">Derived</div>
-                            <div className="mt-1 text-sm font-semibold text-ink">
-                                <Money amount={account.derivedBalance} currency={account.currency} />
-                            </div>
-                        </div>
-                        <div className="px-3 py-2.5">
-                            <div className="text-[10px] uppercase tracking-wider text-ink-faint">Drift</div>
-                            <div
-                                className={`mt-1 font-mono text-sm font-semibold ${
-                                    Math.abs(account.drift) > 0.00001 ? 'text-rose-700' : 'text-emerald-800'
-                                }`}
-                            >
-                                {account.drift.toFixed(4)}
-                            </div>
-                        </div>
-                    </div>
+            {account && <AccountStatementBody key={account.id} account={account} />}
+        </SlideOver>
+    );
+}
 
-                    <div className="flex items-center justify-between text-[11px] text-ink-faint">
-            <span className="inline-flex items-center gap-1 font-mono">
-              UUID: {shortId(account.id)}
-                <CopyButton value={account.id} />
-            </span>
-                        <span>{data ? `${data.totalElements} posted lines` : ''}</span>
-                    </div>
+function AccountStatementBody({ account }: { account: AccountSummary }) {
+    const [page, setPage] = useState(0);
+    const [result, setResult] = useState<{
+        requestKey: string;
+        data: PagedLedgerResponse | null;
+    }>({ requestKey: '', data: null });
 
-                    <div className="overflow-hidden rounded-md border border-line">
-                        <table className="w-full font-mono text-[11px]">
-                            <thead>
-                            <tr className="border-b border-line bg-subtle text-[9.5px] uppercase tracking-wider text-ink-faint">
-                                <th className="px-3 py-2 text-left">Timestamp</th>
-                                <th className="px-3 py-2 text-left">Entry</th>
-                                <th className="px-3 py-2 text-left">Dir</th>
-                                <th className="px-3 py-2 text-right">Amount</th>
+    const requestKey = `${account.id}:${page}`;
+    const loading = result.requestKey !== requestKey;
+    const data = result.data;
+
+    useEffect(() => {
+        let cancelled = false;
+        ledgerApi.getAccountLedger(account.id, page, 15).then((res) => {
+            if (cancelled) return;
+            setResult((prev) => ({
+                requestKey,
+                data: res.ok && res.data ? res.data : prev.data,
+            }));
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [account.id, page, requestKey]);
+
+    return (
+        <div className="space-y-4">
+            <div className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-md border border-line bg-subtle">
+                <div className="px-3 py-2.5">
+                    <div className="text-[10px] uppercase tracking-wider text-ink-faint">Snapshot</div>
+                    <div className="mt-1 text-sm font-semibold text-ink">
+                        <Money amount={account.balanceSnapshot} currency={account.currency} />
+                    </div>
+                </div>
+                <div className="px-3 py-2.5">
+                    <div className="text-[10px] uppercase tracking-wider text-ink-faint">Derived</div>
+                    <div className="mt-1 text-sm font-semibold text-ink">
+                        <Money amount={account.derivedBalance} currency={account.currency} />
+                    </div>
+                </div>
+                <div className="px-3 py-2.5">
+                    <div className="text-[10px] uppercase tracking-wider text-ink-faint">Drift</div>
+                    <div
+                        className={`mt-1 font-mono text-sm font-semibold ${
+                            Math.abs(account.drift) > 0.00001 ? 'text-rose-700' : 'text-emerald-800'
+                        }`}
+                    >
+                        {account.drift.toFixed(4)}
+                    </div>
+                </div>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-ink-faint">
+        <span className="inline-flex items-center gap-1 font-mono">
+          UUID: {shortId(account.id)}
+            <CopyButton value={account.id} />
+        </span>
+                <span>{data ? `${data.totalElements} posted lines` : ''}</span>
+            </div>
+
+            <div className="overflow-hidden rounded-md border border-line">
+                <table className="w-full font-mono text-[11px]">
+                    <thead>
+                    <tr className="border-b border-line bg-subtle text-[9.5px] uppercase tracking-wider text-ink-faint">
+                        <th className="px-3 py-2 text-left">Timestamp</th>
+                        <th className="px-3 py-2 text-left">Entry</th>
+                        <th className="px-3 py-2 text-left">Dir</th>
+                        <th className="px-3 py-2 text-right">Amount</th>
+                    </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                    {loading && !data ? (
+                        <tr>
+                            <td colSpan={4} className="px-3 py-8 text-center text-ink-faint">
+                                Loading statement…
+                            </td>
+                        </tr>
+                    ) : (data?.items.length ?? 0) === 0 ? (
+                        <tr>
+                            <td colSpan={4} className="px-3 py-8 text-center text-ink-faint">
+                                No ledger lines posted for this account.
+                            </td>
+                        </tr>
+                    ) : (
+                        data?.items.map((line) => (
+                            <tr key={line.id} className="hover:bg-subtle">
+                                <td className="px-3 py-2 text-ink-muted">
+                                    {formatDateTime(line.createdAt)}
+                                </td>
+                                <td className="px-3 py-2 text-ink-faint">{shortId(line.journalEntryId)}</td>
+                                <td className="px-3 py-2">
+                                    <StatusBadge tone={line.direction === 'DEBIT' ? 'bad' : 'ok'}>
+                                        {line.direction}
+                                    </StatusBadge>
+                                </td>
+                                <td className="px-3 py-2 text-right font-medium text-ink">
+                                    <Money amount={line.amount} currency={account.currency} />
+                                </td>
                             </tr>
-                            </thead>
-                            <tbody className="divide-y divide-line">
-                            {loading && !data ? (
-                                <tr>
-                                    <td colSpan={4} className="px-3 py-8 text-center text-ink-faint">
-                                        Loading statement…
-                                    </td>
-                                </tr>
-                            ) : (data?.items.length ?? 0) === 0 ? (
-                                <tr>
-                                    <td colSpan={4} className="px-3 py-8 text-center text-ink-faint">
-                                        No ledger lines posted for this account.
-                                    </td>
-                                </tr>
-                            ) : (
-                                data?.items.map((line) => (
-                                    <tr key={line.id} className="hover:bg-subtle">
-                                        <td className="px-3 py-2 text-ink-muted">
-                                            {formatDateTime(line.createdAt)}
-                                        </td>
-                                        <td className="px-3 py-2 text-ink-faint">{shortId(line.journalEntryId)}</td>
-                                        <td className="px-3 py-2">
-                                            <StatusBadge tone={line.direction === 'DEBIT' ? 'bad' : 'ok'}>
-                                                {line.direction}
-                                            </StatusBadge>
-                                        </td>
-                                        <td className="px-3 py-2 text-right font-medium text-ink">
-                                            <Money amount={line.amount} currency={account.currency} />
-                                        </td>
-                                    </tr>
-                                ))
-                            )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {data && data.totalPages > 1 && (
-                        <div className="flex items-center justify-between text-xs text-ink-muted">
-              <span>
-                Page {data.page + 1} of {data.totalPages}
-              </span>
-                            <div className="inline-flex gap-1.5">
-                                <button
-                                    type="button"
-                                    disabled={page === 0 || loading}
-                                    onClick={() => setPage((p) => Math.max(0, p - 1))}
-                                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 hover:bg-rail disabled:opacity-40"
-                                >
-                                    <ChevronLeft className="h-3.5 w-3.5" />
-                                    Prev
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={page + 1 >= data.totalPages || loading}
-                                    onClick={() => setPage((p) => p + 1)}
-                                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 hover:bg-rail disabled:opacity-40"
-                                >
-                                    Next
-                                    <ChevronRight className="h-3.5 w-3.5" />
-                                </button>
-                            </div>
-                        </div>
+                        ))
                     )}
+                    </tbody>
+                </table>
+            </div>
+
+            {data && data.totalPages > 1 && (
+                <div className="flex items-center justify-between text-xs text-ink-muted">
+          <span>
+            Page {data.page + 1} of {data.totalPages}
+          </span>
+                    <div className="inline-flex gap-1.5">
+                        <button
+                            type="button"
+                            disabled={page === 0 || loading}
+                            onClick={() => setPage((p) => Math.max(0, p - 1))}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 hover:bg-rail disabled:opacity-40"
+                        >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            Prev
+                        </button>
+                        <button
+                            type="button"
+                            disabled={page + 1 >= data.totalPages || loading}
+                            onClick={() => setPage((p) => p + 1)}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-line bg-surface px-2.5 py-1 hover:bg-rail disabled:opacity-40"
+                        >
+                            Next
+                            <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                    </div>
                 </div>
             )}
-        </SlideOver>
+        </div>
     );
 }

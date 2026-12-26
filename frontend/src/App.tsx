@@ -52,6 +52,20 @@ const NAV_ITEMS: {
   { id: 'outbox', label: 'Outbox Queue', description: 'Kafka relay status', icon: Layers },
 ];
 
+function fetchDashboardData() {
+  return Promise.all([
+    ledgerApi.getAccounts(),
+    ledgerApi.getJournal(50),
+    ledgerApi.getOutbox(),
+    ledgerApi.getLatestReconciliation(),
+  ]).then(([accRes, journalRes, outboxRes, reconRes]) => ({
+    accRes,
+    journalRes,
+    outboxRes,
+    reconRes,
+  }));
+}
+
 export default function App() {
   const [activeView, setActiveView] = useState<ViewId>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -71,12 +85,7 @@ export default function App() {
   const [selectedAccount, setSelectedAccount] = useState<AccountSummary | null>(null);
 
   const refreshAll = useCallback(async () => {
-    const [accRes, journalRes, outboxRes, reconRes] = await Promise.all([
-      ledgerApi.getAccounts(),
-      ledgerApi.getJournal(50),
-      ledgerApi.getOutbox(),
-      ledgerApi.getLatestReconciliation(),
-    ]);
+    const { accRes, journalRes, outboxRes, reconRes } = await fetchDashboardData();
 
     if (accRes.ok && accRes.data) {
       setAccounts(accRes.data);
@@ -96,8 +105,29 @@ export default function App() {
   const { status: streamStatus, events: liveEvents, clearEvents } = useLedgerStream(refreshAll);
 
   useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+    let cancelled = false;
+    fetchDashboardData().then(({ accRes, journalRes, outboxRes, reconRes }) => {
+      if (cancelled) return;
+
+      if (accRes.ok && accRes.data) {
+        setAccounts(accRes.data);
+        setGlobalError(null);
+      } else {
+        setGlobalError(
+            accRes.error?.detail ??
+            `Cannot reach backend at ${API_BASE}. Make sure Spring Boot is running on port 8080.`,
+        );
+      }
+      if (journalRes.ok && journalRes.data) setJournalEntries(journalRes.data);
+      if (outboxRes.ok && outboxRes.data) setOutboxEvents(outboxRes.data);
+      if (reconRes.ok && reconRes.data) setReconciliation(reconRes.data);
+      setLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function handleRunReconciliation() {
     setReconciling(true);
