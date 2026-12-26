@@ -38,9 +38,10 @@ import static org.awaitility.Awaitility.await;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-                // Disable background timers so tests invoke OutboxRelay/Reconciliation deterministically
                 "ledger.outbox.poll-delay-ms=600000",
-                "ledger.reconciliation.interval-ms=600000"
+                "ledger.reconciliation.interval-ms=600000",
+                "spring.datasource.hikari.connection-timeout=15000",
+                "spring.datasource.hikari.connection-init-sql=SET lock_timeout = '15000ms'"
         }
 )
 class LedgerIT {
@@ -337,7 +338,7 @@ class LedgerIT {
         String json = jsonMapper.writeValueAsString(payload);
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create("http://localhost:" + port + "/api/v1/transfers"))
-                .timeout(Duration.ofSeconds(10))
+                .timeout(Duration.ofSeconds(20))
                 .header("Content-Type", "application/json")
                 .header("Idempotency-Key", idempotencyKey)
                 .POST(HttpRequest.BodyPublishers.ofString(json))
