@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, Play } from 'lucide-react';
 import { ledgerApi } from '../lib/api';
 import { formatMoney, formatTime, generateKey } from '../lib/format';
@@ -62,20 +62,22 @@ export function ConcurrencyProfiler({
     const [history, setHistory] = useState<RunSummary[]>([]);
     const [hovered, setHovered] = useState<Sample | null>(null);
 
-    useEffect(() => {
-        if (accounts.length >= 2 && !sourceId && !destId) {
-            const alice = accounts.find((a) => a.accountCode === 'USER-ALICE') ?? accounts[0];
-            const bob = accounts.find((a) => a.accountCode === 'USER-BOB') ?? accounts[1];
-            setSourceId(alice.id);
-            setDestId(bob.id);
-        }
-    }, [accounts, sourceId, destId]);
 
     const latest = history[0] ?? null;
 
+    const eligibleSources = accounts.filter((a) => !a.allowNegative);
+    const defaultSource =
+        eligibleSources.find((a) => a.accountCode === 'USER-ALICE') ?? eligibleSources[0];
+    const defaultDest =
+        accounts.find((a) => a.accountCode === 'USER-BOB') ??
+        accounts.find((a) => a.id !== defaultSource?.id) ??
+        accounts[1];
+    const activeSourceId = sourceId || defaultSource?.id || '';
+    const activeDestId = destId || defaultDest?.id || '';
+
     async function runBurst() {
         const amt = Number(perAmount);
-        if (!sourceId || !destId || sourceId === destId || !Number.isFinite(amt) || amt <= 0) return;
+        if (!activeSourceId || !activeDestId || activeSourceId === activeSourceId || !Number.isFinite(amt) || amt <= 0) return;
 
         setRunning(true);
         setHovered(null);
@@ -209,7 +211,7 @@ export function ConcurrencyProfiler({
                         <label className="block space-y-1">
                             <span className="text-[11px] font-medium text-ink-muted">Hot source</span>
                             <select
-                                value={sourceId}
+                                value={activeSourceId}
                                 onChange={(e) => setSourceId(e.target.value)}
                                 className="w-full rounded border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                             >
@@ -226,7 +228,7 @@ export function ConcurrencyProfiler({
                         <label className="block space-y-1">
                             <span className="text-[11px] font-medium text-ink-muted">Destination</span>
                             <select
-                                value={destId}
+                                value={activeDestId}
                                 onChange={(e) => setDestId(e.target.value)}
                                 className="w-full rounded border border-line bg-surface px-2.5 py-2 text-xs text-ink focus:border-ink focus:outline-none"
                             >
@@ -255,7 +257,7 @@ export function ConcurrencyProfiler({
                                 <button
                                     type="button"
                                     onClick={runBurst}
-                                    disabled={running || !sourceId || sourceId === destId}
+                                    disabled={running || !activeSourceId || activeSourceId === activeDestId}
                                     className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded bg-ink px-4 py-2 text-xs font-medium text-white transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-40"
                                 >
                                     {running ? (

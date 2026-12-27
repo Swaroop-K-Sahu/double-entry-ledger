@@ -17,6 +17,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.transaction.CannotCreateTransactionException;
 
 import java.net.URI;
 import java.util.stream.Collectors;
@@ -82,5 +83,18 @@ public class GlobalExceptionHandler {
         pd.setTitle(title);
         pd.setType(URI.create("https://ledger.local/errors/" + code));
         return pd;
+    }
+
+    @ExceptionHandler(CannotCreateTransactionException.class)
+    ResponseEntity<ProblemDetail> handleDbPoolBusy(CannotCreateTransactionException ex) {
+        ProblemDetail pd = buildProblem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "Database Pool Saturated",
+                "db-pool-busy",
+                "Service is temporarily busy under high contention; retry safely with the same Idempotency-Key"
+        );
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(pd);
     }
 }

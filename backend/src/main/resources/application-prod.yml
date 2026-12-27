@@ -1,0 +1,43 @@
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 5000
+
+  data:
+    redis:
+      url: ${SPRING_DATA_REDIS_URL:redis://localhost:6379}
+      timeout: 3000ms
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+ledger:
+  outbox:
+    poll-delay-ms: ${OUTBOX_POLL_DELAY_MS:2000}
+    batch-size: ${OUTBOX_BATCH_SIZE:25}
+    send-timeout-ms: 5000
+    max-retries: 10
+  reconciliation:
+    interval-ms: ${RECON_INTERVAL_MS:900000} # Every 15 min
+
+app:
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${ACTUATOR_EXPOSURE:health,info}
