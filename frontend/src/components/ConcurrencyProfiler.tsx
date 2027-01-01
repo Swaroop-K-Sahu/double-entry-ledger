@@ -77,109 +77,121 @@ export function ConcurrencyProfiler({
 
     async function runBurst() {
         const amt = Number(perAmount);
-        if (!activeSourceId || !activeDestId || activeSourceId === activeSourceId || !Number.isFinite(amt) || amt <= 0) return;
+        if (
+            !activeSourceId ||
+            !activeDestId ||
+            activeSourceId === activeDestId ||
+            !Number.isFinite(amt) ||
+            amt <= 0
+        ) {
+            return;
+        }
 
         setRunning(true);
         setHovered(null);
 
-        const beforeRes = await ledgerApi.getAccounts();
-        const beforeAcc = beforeRes.data?.find((a) => a.id === sourceId);
-        const destAcc = beforeRes.data?.find((a) => a.id === destId);
-        const beforeBalance = beforeAcc?.balanceSnapshot ?? 0;
-        const currency = beforeAcc?.currency ?? 'INR';
-        const runTag = generateKey('load').slice(0, 14);
+        try {
+            const beforeRes = await ledgerApi.getAccounts();
+            const beforeAcc = beforeRes.data?.find((a) => a.id === activeSourceId);
+            const destAcc = beforeRes.data?.find((a) => a.id === activeDestId);
+            const beforeBalance = beforeAcc?.balanceSnapshot ?? 0;
+            const currency = beforeAcc?.currency ?? 'INR';
+            const runTag = generateKey('load').slice(0, 14);
 
-        const wallStart = performance.now();
-        const settled = await Promise.allSettled(
-            Array.from({ length: BURST_SIZE }, (_, idx) =>
-                ledgerApi.submitTransfer(`${runTag}-${idx}`, {
-                    sourceAccountId: sourceId,
-                    destinationAccountId: destId,
-                    amount: amt,
-                    currency,
-                    referenceNote: `Concurrency burst #${idx + 1}`,
-                }),
-            ),
-        );
-        const wallTimeMs = Math.round(performance.now() - wallStart);
+            const wallStart = performance.now();
+            const settled = await Promise.allSettled(
+                Array.from({ length: BURST_SIZE }, (_, idx) =>
+                    ledgerApi.submitTransfer(`${runTag}-${idx}`, {
+                        sourceAccountId: activeSourceId,
+                        destinationAccountId: activeDestId,
+                        amount: amt,
+                        currency,
+                        referenceNote: `Concurrency burst #${idx + 1}`,
+                    }),
+                ),
+            );
+            const wallTimeMs = Math.round(performance.now() - wallStart);
 
-        let succeeded = 0;
-        let replayed = 0;
-        let insufficientFunds422 = 0;
-        let conflicts409 = 0;
-        let lockTimeout503 = 0;
-        let otherErrors = 0;
-        const latencies: number[] = [];
-        const samples: Sample[] = [];
+            let succeeded = 0;
+            let replayed = 0;
+            let insufficientFunds422 = 0;
+            let conflicts409 = 0;
+            let lockTimeout503 = 0;
+            let otherErrors = 0;
+            const latencies: number[] = [];
+            const samples: Sample[] = [];
 
-        settled.forEach((item, idx) => {
-            if (item.status === 'rejected') {
-                otherErrors++;
-                samples.push({ index: idx + 1, status: 0, durationMs: 0, outcome: 'error' });
-                return;
-            }
-            const res = item.value;
-            latencies.push(res.durationMs);
-            let outcome: Sample['outcome'] = 'error';
-            if (res.ok) {
-                outcome = 'ok';
-                if (res.replayedHeader) replayed++;
-                else succeeded++;
-            } else if (res.status === 422) {
-                outcome = 'blocked';
-                insufficientFunds422++;
-            } else if (res.status === 409) {
-                outcome = 'contention';
-                conflicts409++;
-            } else if (res.status === 503) {
-                outcome = 'contention';
-                lockTimeout503++;
-            } else {
-                otherErrors++;
-            }
-            samples.push({
-                index: idx + 1,
-                status: res.status,
-                durationMs: res.durationMs,
-                outcome,
+            settled.forEach((item, idx) => {
+                if (item.status === 'rejected') {
+                    otherErrors++;
+                    samples.push({ index: idx + 1, status: 0, durationMs: 0, outcome: 'error' });
+                    return;
+                }
+                const res = item.value;
+                latencies.push(res.durationMs);
+                let outcome: Sample['outcome'] = 'error';
+                if (res.ok) {
+                    outcome = 'ok';
+                    if (res.replayedHeader) replayed++;
+                    else succeeded++;
+                } else if (res.status === 422) {
+                    outcome = 'blocked';
+                    insufficientFunds422++;
+                } else if (res.status === 409) {
+                    outcome = 'contention';
+                    conflicts409++;
+                } else if (res.status === 503) {
+                    outcome = 'contention';
+                    lockTimeout503++;
+                } else {
+                    otherErrors++;
+                }
+                samples.push({
+                    index: idx + 1,
+                    status: res.status,
+                    durationMs: res.durationMs,
+                    outcome,
+                });
             });
-        });
 
-        const sorted = [...latencies].sort((a, b) => a - b);
+            const sorted = [...latencies].sort((a, b) => a - b);
 
-        const [afterRes, reconRes] = await Promise.all([
-            ledgerApi.getAccounts(),
-            ledgerApi.runReconciliation(),
-        ]);
-        const afterBalance = afterRes.data?.find((a) => a.id === sourceId)?.balanceSnapshot ?? 0;
+            const [afterRes, reconRes] = await Promise.all([
+                ledgerApi.getAccounts(),
+                ledgerApi.runReconciliation(),
+            ]);
+            const afterBalance =
+                afterRes.data?.find((a) => a.id === activeSourceId)?.balanceSnapshot ?? 0;
 
-        const runSummary: RunSummary = {
-            id: runTag,
-            ranAt: new Date().toISOString(),
-            sourceCode: beforeAcc?.accountCode ?? 'SOURCE',
-            destCode: destAcc?.accountCode ?? 'DEST',
-            totalRequests: BURST_SIZE,
-            perAmount: amt,
-            succeeded,
-            replayed,
-            insufficientFunds422,
-            conflicts409,
-            lockTimeout503,
-            otherErrors,
-            wallTimeMs,
-            minMs: sorted[0] ?? 0,
-            p50Ms: percentile(sorted, 50),
-            p95Ms: percentile(sorted, 95),
-            maxMs: sorted[sorted.length - 1] ?? 0,
-            beforeBalance,
-            afterBalance,
-            reconciliationStatus: reconRes.data?.status ?? 'UNKNOWN',
-            samples,
-        };
+            const runSummary: RunSummary = {
+                id: runTag,
+                ranAt: new Date().toISOString(),
+                sourceCode: beforeAcc?.accountCode ?? 'SOURCE',
+                destCode: destAcc?.accountCode ?? 'DEST',
+                totalRequests: BURST_SIZE,
+                perAmount: amt,
+                succeeded,
+                replayed,
+                insufficientFunds422,
+                conflicts409,
+                lockTimeout503,
+                otherErrors,
+                wallTimeMs,
+                minMs: sorted[0] ?? 0,
+                p50Ms: percentile(sorted, 50),
+                p95Ms: percentile(sorted, 95),
+                maxMs: sorted[sorted.length - 1] ?? 0,
+                beforeBalance,
+                afterBalance,
+                reconciliationStatus: reconRes.data?.status ?? 'UNKNOWN',
+                samples,
+            };
 
-        setHistory((prev) => [runSummary, ...prev].slice(0, 8));
-        setRunning(false);
-        onArenaComplete();
+            setHistory((prev) => [runSummary, ...prev].slice(0, 8));
+            onArenaComplete();
+        } finally {
+            setRunning(false);
+        }
     }
 
     const expectedDebited = latest ? latest.succeeded * latest.perAmount : 0;
