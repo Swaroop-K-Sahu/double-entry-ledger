@@ -111,7 +111,6 @@ export function AccountsSheet({
             </span>
                         <span className="text-xs text-ink-faint">entries loaded</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-ink-faint">Append-only · immutable triggers</p>
                 </div>
             </div>
 
@@ -120,11 +119,10 @@ export function AccountsSheet({
                 <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
                     <div>
                         <h2 className="text-xs font-semibold uppercase tracking-wider text-ink">
-                            Chart of Accounts
+                            Accounts
                         </h2>
                     </div>
                     <span className="text-[11px] text-ink-faint">
-            Click any row to view posted ledger statement
           </span>
                 </div>
 

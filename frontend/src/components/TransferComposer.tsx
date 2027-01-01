@@ -10,7 +10,7 @@ import {
     ShieldAlert,
 } from 'lucide-react';
 import { ledgerApi } from '../lib/api';
-import { formatMoney, generateKey, shortId } from '../lib/format';
+import { formatMoney, generateKey } from '../lib/format';
 import type {
     AccountSummary,
     ApiResult,
@@ -120,12 +120,8 @@ export function TransferComposer({
         <div className="rounded-lg border border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
                 <div>
-                    <h2 className="text-sm font-semibold text-ink">Post Transfer</h2>
-                    <p className="text-[11px] text-ink-faint">
-                        Atomic balanced DEBIT / CREDIT posting with two-layer idempotency.
-                    </p>
+                    <h2 className="text-sm font-semibold text-ink">New Transaction</h2>
                 </div>
-                <StatusBadge tone="neutral">POST /transfers</StatusBadge>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 p-4">
@@ -250,7 +246,7 @@ export function TransferComposer({
                             >
                                 <div>
                                     {sourceAcc.accountCode} → <Money amount={projectedSource} currency={sourceAcc.currency} />
-                                    {willOverdraft && ' (server will reject 422)'}
+                                    {willOverdraft && ' (Transaction not allowed)'}
                                 </div>
                                 <div>
                                     {destAcc.accountCode} → <Money amount={projectedDest} currency={destAcc.currency} />
@@ -293,7 +289,7 @@ export function TransferComposer({
                         className="inline-flex cursor-pointer items-center gap-2 rounded bg-ink px-4 py-2 text-xs font-medium text-white transition hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                         <Send className="h-3.5 w-3.5" />
-                        {busy ? 'Posting…' : 'Post transfer'}
+                        {busy ? 'Transfer in progress…' : 'Transfer'}
                     </button>
 
                     <button
@@ -313,7 +309,7 @@ export function TransferComposer({
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-line bg-surface px-3 py-2 text-xs font-medium text-ink transition hover:border-rose-400 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                         <ShieldAlert className="h-3.5 w-3.5 text-rose-700" />
-                        Tamper +₹100 (409)
+                        Tamper +₹100
                     </button>
                 </div>
             </form>
@@ -324,7 +320,7 @@ export function TransferComposer({
         <div className="rounded-lg border border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-          HTTP Receipt &amp; Wire Inspector
+          Last Transaction Details
         </span>
                 {lastResult && (
                     <div className="flex items-center gap-2">
@@ -348,8 +344,7 @@ export function TransferComposer({
 
             {!lastResult ? (
                 <div className="px-4 py-8 text-center text-xs text-ink-faint">
-                    Submit a transfer to inspect the response headers, idempotency replay flag, and JSON
-                    payload.
+                    Transact an amount to see its details here
                 </div>
             ) : (
                 <div className="space-y-3 p-4 text-xs">
@@ -372,12 +367,8 @@ export function TransferComposer({
                                 <>
                                     <p className="font-medium">
                                         {lastResult.replayedHeader
-                                            ? 'Idempotent replay — returned stored receipt, zero double-debit.'
-                                            : 'Committed — balanced pair posted and outbox event queued.'}
-                                    </p>
-                                    <p className="font-mono text-[11px] opacity-80">
-                                        entry={shortId(lastResult.data.journalEntryId)} · X-Idempotent-Replay:{' '}
-                                        {String(lastResult.replayedHeader)}
+                                            ? 'Duplicate Transaction Detected'
+                                            : 'Transaction Successful'}
                                     </p>
                                 </>
                             ) : (
@@ -399,23 +390,14 @@ export function TransferComposer({
                         ) : (
                             <ChevronRight className="h-3.5 w-3.5" />
                         )}
-                        {showRawJson ? 'Hide raw HTTP envelope' : 'Show raw HTTP envelope'}
+                        {showRawJson ? 'Hide Transaction Details' : 'Display Raw Data'}
                     </button>
 
                     {showRawJson && (
-                        <div className="space-y-2 rounded-md border border-line bg-subtle p-3 font-mono text-[11px] text-ink">
-                            <div className="text-ink-muted">
-                                {lastResult.requestMethod} {lastResult.requestPath}
-                            </div>
-                            {lastResult.requestHeaders?.['Idempotency-Key'] && (
-                                <div className="break-all text-ink-faint">
-                                    Idempotency-Key: {lastResult.requestHeaders['Idempotency-Key']}
-                                </div>
-                            )}
                             <pre className="max-h-56 overflow-auto rounded border border-line bg-surface p-2.5 text-[10.5px] leading-relaxed">
                 {JSON.stringify(lastResult.data ?? lastResult.error, null, 2)}
               </pre>
-                        </div>
+
                     )}
                 </div>
             )}

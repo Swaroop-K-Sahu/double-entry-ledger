@@ -21,10 +21,10 @@ import {
 } from './components/InspectorDrawers';
 import { JournalTable, OutboxTable } from './components/JournalLedger';
 import { TransferComposer } from './components/TransferComposer';
-import { Money, StatusBadge } from './components/ui/Primitives';
+import { StatusBadge } from './components/ui/Primitives';
 import { useLedgerStream } from './hooks/useLedgerStream';
 import { API_BASE, ledgerApi } from './lib/api';
-import { formatTime, generateKey } from './lib/format';
+import { generateKey } from './lib/format';
 import type {
   AccountSummary,
   JournalEntryDetail,
@@ -40,7 +40,7 @@ const NAV_ITEMS: {
   description: string;
   icon: ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'overview', label: 'Overview', description: 'Accounts & workbench', icon: LayoutGrid },
+  { id: 'overview', label: 'Dashboard', description: '', icon: LayoutGrid },
   {
     id: 'transfer',
     label: 'Post Transfer',
@@ -162,7 +162,6 @@ export default function App() {
 
   const matched = reconciliation?.status === 'MATCHED';
   const currentMeta = NAV_ITEMS.find((n) => n.id === activeView) ?? NAV_ITEMS[0];
-  const latestLive = liveEvents[0] ?? null;
 
   const sidebarContent = (
       <div className="flex h-full flex-col">
@@ -384,28 +383,15 @@ export default function App() {
                                     : 'neutral'
                           }
                       >
-                        SSE {streamStatus}
+                        {streamStatus}
                       </StatusBadge>
-                      {latestLive ? (
-                          <div className="truncate font-mono text-[11px] text-ink-muted">
-                            Latest: <span className="font-medium text-ink">{latestLive.eventType}</span>{' '}
-                            · <Money amount={latestLive.amount} currency={latestLive.currency} /> · p
-                            {latestLive.partition}:#{latestLive.offset} ·{' '}
-                            {formatTime(latestLive.occurredAt)}
-                          </div>
-                      ) : (
-                          <span className="truncate text-[11px] text-ink-faint">
-                      Listening on <code className="font-mono">ledger.transfers.completed</code> —
-                      no events received in this session yet.
-                    </span>
-                      )}
                     </div>
                     <button
                         type="button"
                         onClick={() => setStreamOpen(true)}
                         className="cursor-pointer text-[11px] font-medium text-ink-muted hover:text-ink"
                     >
-                      Open event inspector →
+                      Live Events →
                     </button>
                   </div>
 
@@ -424,9 +410,6 @@ export default function App() {
                           onTransferComplete={refreshAll}
                           layout="stacked"
                       />
-                    </div>
-                    <div className="xl:col-span-5">
-                      <ConcurrencyProfiler accounts={accounts} onArenaComplete={refreshAll} />
                     </div>
                   </div>
 
