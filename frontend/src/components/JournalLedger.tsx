@@ -79,9 +79,7 @@ export function JournalTable({
                 <div className="flex items-center gap-3">
                     <div>
                         <h2 className="text-sm font-semibold text-ink">General Ledger</h2>
-                        <p className="text-[11px] text-ink-faint">
-                            Paired immutable journal entries with linked outbox delivery state.
-                        </p>
+
                     </div>
                 </div>
 

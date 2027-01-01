@@ -49,7 +49,6 @@ export function EventStreamDock({
             open={open}
             onClose={onClose}
             title="Live Event Stream"
-            subtitle="GET /api/v1/stream/events · Kafka → SSE"
             widthClass="max-w-md"
         >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -149,8 +148,7 @@ export function EventStreamDock({
 
                 {visible.length === 0 && (
                     <div className="rounded-md border border-dashed border-line p-8 text-center text-xs text-ink-faint">
-                        Waiting for events from PostgreSQL outbox → Kafka 4.4 → SSE. Post a transfer or run a
-                        concurrency burst to observe real-time delivery.
+                        Post a transfer or run a concurrency burst to observe real-time delivery.
                     </div>
                 )}
             </div>
@@ -179,8 +177,7 @@ export function ReconciliationDrawer({
         <SlideOver
             open={open}
             onClose={onClose}
-            title="Reconciliation Audit Report"
-            subtitle="POST /api/v1/reconciliation/run"
+            title="Audit Report"
             widthClass="max-w-xl"
         >
             <div className="space-y-5">
@@ -225,9 +222,7 @@ export function ReconciliationDrawer({
                 {report && (
                     <>
                         <div>
-                            <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                                Global Zero-Sum Check by Currency
-                            </h3>
+
                             <div className="overflow-hidden rounded-md border border-line">
                                 <table className="w-full font-mono text-[11px]">
                                     <thead>

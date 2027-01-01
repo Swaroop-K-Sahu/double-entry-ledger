@@ -209,8 +209,9 @@ export function ConcurrencyProfiler({
             <div className="rounded-lg border border-line bg-surface">
                 <div className="flex items-center justify-between border-b border-line px-4 py-3">
                     <div>
-                        <h2 className="text-sm font-semibold text-ink">Hot-Account Concurrency Test</h2>
+                        <h2 className="text-sm font-semibold text-ink">Concurrency Test</h2>
                         <p className="text-[11px] text-ink-faint">
+
                             Fires {BURST_SIZE} parallel requests against one row using sorted{' '}
                             <code className="font-mono text-ink-muted">FOR UPDATE</code> locks.
                         </p>
